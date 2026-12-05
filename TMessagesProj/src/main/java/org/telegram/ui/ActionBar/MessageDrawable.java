@@ -31,6 +31,26 @@ import java.util.Arrays;
 
 public class MessageDrawable extends Drawable {
 
+    private static NinePatchDrawable taverIncomingBubble, taverOutgoingBubble;
+
+    private static NinePatchDrawable taverGetBubble(boolean out) {
+        NinePatchDrawable cached = out ? taverOutgoingBubble : taverIncomingBubble;
+        if (cached != null) return cached;
+        android.content.Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
+        if (context == null) return null;
+        try (java.io.InputStream stream = context.getAssets().open(out ? "taver_bubble_out.png" : "taver_bubble_in.png")) {
+            Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(stream);
+            if (bitmap == null) return null;
+            bitmap.setDensity(context.getResources().getDisplayMetrics().densityDpi);
+            cached = NinePatchBuilder.createNinePatch(bitmap, new Rect(), 45, 45);
+            if (out) taverOutgoingBubble = cached;
+            else taverIncomingBubble = cached;
+            return cached;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     private Shader gradientShader;
     private int currentBackgroundHeight;
     public Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -584,6 +604,18 @@ public class MessageDrawable extends Drawable {
     }
 
     public void draw(Canvas canvas, Paint paintToUse) {
+        if (paintToUse == null && currentType >= TYPE_TEXT && currentType <= TYPE_MEDIA
+                && !isSelected && !isCrossfadeBackground && overrideColor == null) {
+            NinePatchDrawable bubble = taverGetBubble(isOut);
+            if (bubble != null) {
+                bubble.setBounds(getBounds());
+                bubble.setAlpha(alpha);
+                bubble.draw(canvas);
+                bubble.setAlpha(255);
+                return;
+            }
+        }
+
         if (!isOut && isCompact() && !renderingBackgroundCache) {
             return;
         }
